@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, LogOut, Home } from "lucide-react";
+import { Plus, LogOut, Home, Settings } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -29,6 +29,13 @@ const Admin = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteProductId, setDeleteProductId] = useState<string | null>(null);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newUsername: "",
+    newPassword: "",
+    confirmPassword: ""
+  });
   const navigate = useNavigate();
 
   // Form state
@@ -74,6 +81,39 @@ const Admin = () => {
     storageService.adminLogout();
     setIsAuthenticated(false);
     toast.success("Logged out successfully");
+  };
+
+  const handlePasswordChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error("New passwords don't match");
+      return;
+    }
+
+    if (passwordForm.newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters long");
+      return;
+    }
+
+    const success = storageService.changeAdminCredentials(
+      passwordForm.currentPassword,
+      passwordForm.newUsername || 'admin',
+      passwordForm.newPassword
+    );
+
+    if (success) {
+      toast.success("Admin credentials updated successfully");
+      setIsPasswordDialogOpen(false);
+      setPasswordForm({
+        currentPassword: "",
+        newUsername: "",
+        newPassword: "",
+        confirmPassword: ""
+      });
+    } else {
+      toast.error("Current password is incorrect");
+    }
   };
 
   const fetchProducts = () => {
@@ -246,6 +286,14 @@ const Admin = () => {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setIsPasswordDialogOpen(true)}
+            >
+              <Settings className="w-4 h-4 mr-2" />
+              Settings
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleLogout}
             >
               <LogOut className="w-4 h-4 mr-2" />
@@ -382,6 +430,74 @@ const Admin = () => {
           </div>
         )}
       </div>
+
+      {/* Password change dialog */}
+      <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change Admin Credentials</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            <div>
+              <Label htmlFor="current-password">Current Password *</Label>
+              <Input
+                id="current-password"
+                type="password"
+                value={passwordForm.currentPassword}
+                onChange={(e) => setPasswordForm(prev => ({ ...prev, currentPassword: e.target.value }))}
+                placeholder="Enter current password"
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="new-username">New Username (optional)</Label>
+              <Input
+                id="new-username"
+                type="text"
+                value={passwordForm.newUsername}
+                onChange={(e) => setPasswordForm(prev => ({ ...prev, newUsername: e.target.value }))}
+                placeholder="Leave empty to keep 'admin'"
+              />
+            </div>
+            <div>
+              <Label htmlFor="new-password">New Password *</Label>
+              <Input
+                id="new-password"
+                type="password"
+                value={passwordForm.newPassword}
+                onChange={(e) => setPasswordForm(prev => ({ ...prev, newPassword: e.target.value }))}
+                placeholder="Enter new password (min 6 chars)"
+                required
+                minLength={6}
+              />
+            </div>
+            <div>
+              <Label htmlFor="confirm-password">Confirm New Password *</Label>
+              <Input
+                id="confirm-password"
+                type="password"
+                value={passwordForm.confirmPassword}
+                onChange={(e) => setPasswordForm(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                placeholder="Confirm new password"
+                required
+                minLength={6}
+              />
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsPasswordDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit">
+                Update Credentials
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete confirmation dialog */}
       <AlertDialog open={!!deleteProductId} onOpenChange={() => setDeleteProductId(null)}>

@@ -112,8 +112,44 @@ class LocalStorageService {
 
   // Admin authentication methods
   validateAdmin(username: string, password: string): boolean {
-    // Simple authentication for demo - in production use proper auth
-    return username === 'admin' && password === 'admin123';
+    // Get credentials from localStorage or use defaults
+    const adminCredentials = this.getAdminCredentials();
+    return username === adminCredentials.username && password === adminCredentials.password;
+  }
+
+  private getAdminCredentials() {
+    const saved = localStorage.getItem('accessshop_admin_credentials');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        // Fall back to defaults if corrupted
+      }
+    }
+    
+    // Default credentials - change these or use the Settings dialog in admin panel
+    return {
+      username: 'admin',
+      password: 'admin123'
+    };
+  }
+
+  // Method to change admin credentials
+  changeAdminCredentials(currentPassword: string, newUsername: string, newPassword: string): boolean {
+    const currentCredentials = this.getAdminCredentials();
+    
+    // Verify current password
+    if (currentCredentials.password !== currentPassword) {
+      return false;
+    }
+    
+    // Save new credentials
+    localStorage.setItem('accessshop_admin_credentials', JSON.stringify({
+      username: newUsername,
+      password: newPassword
+    }));
+    
+    return true;
   }
 
   setAdminSession(isAuthenticated: boolean) {

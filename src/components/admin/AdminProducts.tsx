@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, X } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,6 +25,7 @@ import {
 import { ProductImage } from '@/components/ProductImage';
 import { useCatalog } from '@/context/CatalogContext';
 import { createProduct, deleteProduct, updateProduct } from '@/lib/db';
+import { isApiEnabled } from '@/lib/api';
 import { formatINR } from '@/lib/config';
 import type { Product, Variant } from '@/lib/types';
 
@@ -55,6 +56,7 @@ export const AdminProducts = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState(blankForm(categories[0]?.id ?? ''));
 
   const visible = products.filter((p) =>
@@ -89,6 +91,31 @@ export const AdminProducts = () => {
       ...prev,
       variants: prev.variants.map((v, i) => (i === index ? { ...v, ...patch } : v)),
     }));
+
+  const uploadImage = async (file: File) => {
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error('Image must be under 3 MB');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const response = await fetch('/api/uploads', {
+        method: 'POST',
+        body: file,
+        credentials: 'same-origin',
+      });
+      const body = (await response.json()) as { url?: string; error?: string };
+      if (!response.ok || !body.url) throw new Error(body.error ?? 'Upload failed');
+
+      setForm((prev) => ({ ...prev, imageUrl: body.url! }));
+      toast.success('Photo uploaded');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,14 +257,41 @@ export const AdminProducts = () => {
               </div>
             </div>
 
-            <div>
-              <Label htmlFor="p-image">Image URL</Label>
-              <Input
-                id="p-image"
-                placeholder="/products/rice.jpg or https://…"
-                value={form.imageUrl}
-                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-              />
+            <div className="space-y-2">
+              <Label htmlFor="p-image">Photo</Label>
+              <div className="flex items-start gap-3">
+                <ProductImage
+                  src={form.imageUrl}
+                  alt="Product preview"
+                  categoryId={form.categoryId}
+                  className="h-20 w-20 shrink-0 rounded-md border"
+                />
+                <div className="flex-1 space-y-2">
+                  {isApiEnabled && (
+                    <label className="flex h-9 w-fit cursor-pointer items-center gap-2 rounded-md border px-3 text-sm hover:bg-muted">
+                      <Upload className="h-4 w-4" />
+                      {uploading ? 'Uploading\u2026' : 'Upload photo'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        disabled={uploading}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void uploadImage(file);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                  <Input
+                    id="p-image"
+                    placeholder="/products/rice.jpg or https://\u2026"
+                    value={form.imageUrl}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  />
+                </div>
+              </div>
             </div>
 
             <div>

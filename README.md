@@ -25,15 +25,19 @@ Runs entirely on Cloudflare's free tier: **Pages** for the app, **Pages Function
 ### Admin (`/admin`)
 - **Orders** — live list, status flow (Placed → Packed → Out for delivery → Delivered → Cancelled),
   today's order count and revenue
-- **Products** — create/edit/delete, per-variant price, MRP and stock, image URL, availability and
-  bestseller flags, one-click starter-catalog import
+- **Products** — create/edit/delete, per-variant price, MRP and stock, photo upload from the
+  phone, availability and bestseller flags, one-click starter-catalog import
 - **Settings** — delivery fee, minimum order, free-delivery threshold, serviceable pincodes,
   UPI ID, and a store open/closed switch
 
 ### Catalog
 115 products seeded from the shop's own shelves and handwritten rate board, including the rice
-prices (Ponni, Amirdha Gold, RAG, AA PPT, AA White, SV, MR Idli Rice). 113 have downloaded product
-photos; the rest fall back to a category emoji.
+prices (Ponni, Amirdha Gold, RAG, AA PPT, AA White, SV, MR Idli Rice). All 115 have product
+photos.
+
+To replace the stock photos with the shop's own, drop phone photos into `photos-inbox/` named
+after the product id and run `npm run photos` — they are auto-cropped to square, resized to
+600x600 and optimised. The owner can also upload a photo per product directly from `/admin`.
 
 ---
 
@@ -45,6 +49,7 @@ photos; the rest fall back to a category emoji.
 | Routing | React Router 6 |
 | API | Cloudflare Pages Functions |
 | Database | Cloudflare D1 (SQLite) |
+| Image storage | Cloudflare KV |
 | Auth | HMAC-signed session in an HttpOnly cookie |
 
 ---
@@ -127,6 +132,8 @@ Base path `/api`. Responses are JSON. Admin routes require the session cookie.
 | `POST` | `/api/auth/session` | public | Log in, sets the session cookie |
 | `GET` | `/api/auth/session` | public | Check whether the caller is signed in |
 | `DELETE` | `/api/auth/session` | public | Log out, clears the cookie |
+| `POST` | `/api/uploads` | admin | Upload a product photo, returns its URL |
+| `GET` | `/api/images/:key` | public | Serve an uploaded photo |
 
 ### Placing an order
 
@@ -203,7 +210,8 @@ Finally open `/admin` → **Settings** → **Import starter catalog** to load th
 | `npm run dev:cf` | Build then serve with Wrangler (API + local D1) |
 | `npm run build` | Production build into `dist/` |
 | `npm run lint` | ESLint |
-| `npm run images` | Download product photos into `public/products/` |
+| `npm run images` | Download stock product photos into `public/products/` |
+| `npm run photos` | Convert the shop's own phone photos in `photos-inbox/` into product images |
 | `npm run db:migrate:local` | Apply migrations to the local D1 database |
 | `npm run db:migrate` | Apply migrations to the remote D1 database |
 | `npm run deploy` | Build and deploy to Cloudflare Pages |
@@ -222,6 +230,9 @@ Finally open `/admin` → **Settings** → **Import starter catalog** to load th
   HTTPS and omitted on local HTTP so development works.
 - **SQL.** All values are passed through `bind()`. The single place column names are interpolated
   uses a fixed allow-list.
+- **Uploads.** Admin only, 3 MB cap, and the file type is decided by inspecting magic bytes rather
+  than trusting the `Content-Type` header. Storage keys are generated server-side, so a crafted
+  filename cannot escape the namespace.
 
 ### Not yet addressed
 
@@ -235,8 +246,10 @@ Finally open `/admin` → **Settings** → **Import starter catalog** to load th
 ## Known limitations
 
 - Product photos come from Open Food Facts and Wikimedia Commons under their own licences.
-  Replace them with the shop's own photos before commercial use.
-- `kumkum-sandal` and `hair-band` have no photo and render a category emoji.
+  Replace them with the shop's own photos before commercial use — Open Food Facts images are
+  CC-BY-SA, which carries attribution and share-alike obligations.
+- Uploaded photos are stored in Workers KV rather than R2, because R2 needs billing enabled.
+  That is fine at this scale; switch to R2 if the catalog grows into thousands of images.
 - Tamil variety names on the rice rate board were transcribed from a photo and should be confirmed
   with the shop owner.
 - The corporate network intercepts TLS. If `npm run images` fails with `fetch failed`, point Node

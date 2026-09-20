@@ -5,5 +5,10 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "tmsons"
-# Replace with the id printed by: wrangler d1 create tmsons
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "7041e02f-84e6-4cb0-99f3-7e776b842b98"
+
+# Product photos uploaded from /admin. R2 would be the natural fit but needs
+# billing enabled; these images are ~60 KB so KV is free and sufficient.
+[[kv_namespaces]]
+binding = "IMAGES"
+id = "bdf157c971b048f4a20fed2379a142ac"

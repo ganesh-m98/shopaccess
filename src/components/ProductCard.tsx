@@ -62,15 +62,20 @@ export const ProductCard = ({ product }: { product: Product }) => {
           <p className="mt-auto text-xs text-muted-foreground">{variant.label}</p>
         )}
 
-        <div className="flex items-end justify-between gap-2 pt-1">
-          <div className="leading-tight">
-            <p className="text-sm font-bold">{formatINR(variant.price)}</p>
+        <div className="pt-1 leading-tight">
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-sm font-bold">{formatINR(variant.price)}</span>
             {discount > 0 && (
-              <p className="text-[11px] text-muted-foreground line-through">
-                {formatINR(variant.mrp)}
-              </p>
+              <span className="text-[11px] text-muted-foreground">
+                MRP <s>{formatINR(variant.mrp)}</s>
+              </span>
             )}
           </div>
+          {discount > 0 && (
+            <p className="text-[10px] font-semibold text-primary">
+              You save {formatINR(variant.mrp - variant.price)}
+            </p>
+          )}
         </div>
 
         <QtyStepper

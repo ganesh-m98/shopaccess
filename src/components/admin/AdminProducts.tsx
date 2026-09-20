@@ -129,6 +129,12 @@ export const AdminProducts = () => {
       return;
     }
 
+    const underpriced = variants.find((v) => v.mrp < v.price);
+    if (underpriced) {
+      toast.error(`${underpriced.label}: MRP cannot be lower than our price`);
+      return;
+    }
+
     const payload = {
       name: form.name.trim(),
       tamilName: form.tamilName.trim() || undefined,
@@ -316,8 +322,15 @@ export const AdminProducts = () => {
 
             <div className="space-y-2">
               <Label>Pack sizes & prices *</Label>
+              <div className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 text-[11px] text-muted-foreground">
+                <span>Pack size</span>
+                <span>Our price</span>
+                <span>MRP on pack</span>
+                <span>Stock</span>
+                <span className="w-9" />
+              </div>
               {form.variants.map((variant, index) => (
-                <div key={variant.id} className="flex items-center gap-2">
+                <div key={variant.id} className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2">
                   <Input
                     placeholder="1 kg"
                     value={variant.label}
@@ -359,6 +372,10 @@ export const AdminProducts = () => {
                   </Button>
                 </div>
               ))}
+              <p className="text-[11px] text-muted-foreground">
+                Enter the MRP exactly as printed on the pack. Leave it blank for loose goods like
+                rice or vegetables — the discount badge only appears when MRP is above our price.
+              </p>
               <Button
                 type="button"
                 variant="outline"

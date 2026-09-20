@@ -56,7 +56,14 @@ export const CartSheet = () => {
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-sm font-medium">{line.product.name}</p>
                     <p className="text-xs text-muted-foreground">{line.variant.label}</p>
-                    <p className="mt-0.5 text-sm font-semibold">{formatINR(line.lineTotal)}</p>
+                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+                      <span className="text-sm font-semibold">{formatINR(line.lineTotal)}</span>
+                      {line.variant.mrp > line.variant.price && (
+                        <span className="text-[11px] text-muted-foreground">
+                          MRP <s>{formatINR(line.variant.mrp * line.qty)}</s>
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="flex w-24 flex-col items-end gap-1">
                     <QtyStepper

@@ -1,125 +1,243 @@
-# AccessShop - E-commerce Product Aggregator
+# TM Sons Store
 
-A modern React-based product discovery platform that allows users to browse products and provides direct links to major e-commerce platforms (Flipkart, Amazon, and Meesho).
+Quick-commerce storefront for **TM SONS மளிகை ஸ்டோர்** — a grocery, fancy and stationery shop
+delivering to pincode 636453. Customers browse a Blinkit-style catalog, build a cart and place
+orders; the shop owner manages products, prices and order status from an admin panel.
 
-## 🚀 Features
+Runs entirely on Cloudflare's free tier: **Pages** for the app, **Pages Functions** for the API,
+**D1** (SQLite) for the database.
 
-- **Public Product Browsing**: Users can view products without authentication
-- **Admin Panel**: Secure admin interface for product management
-- **Local Storage**: All data stored locally using browser localStorage
-- **Search Functionality**: Real-time product search
-- **Responsive Design**: Mobile-first design with modern UI components
-- **Direct E-commerce Links**: Links to Flipkart, Amazon, and Meesho
+---
 
-## 🛠️ Tech Stack
+## Features
 
-- **Frontend**: React 18 + TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS + shadcn/ui components
-- **Routing**: React Router
-- **Storage**: Browser localStorage
-- **Icons**: Lucide React
+### Storefront
+- Category browsing across 11 categories with a sticky side rail
+- Search across product name, Tamil name, brand and transliterations (typing `arisi` finds rice)
+- Multiple pack sizes per product (5 kg / 26 kg / 75 kg rice sacks, sachet vs bottle, etc.)
+- Blinkit-style `ADD` button that becomes a `− qty +` stepper
+- Sticky cart bar and slide-in cart with a full bill breakdown
+- Live delivery-fee and minimum-order feedback ("add ₹120 more for free delivery")
+- Checkout with address, delivery slot, COD/UPI, and phone + pincode validation
+- Every order also opens a pre-filled **WhatsApp message** to the shop as a delivery-safety net
+- Order history and status tracking for the customer
 
-## 📦 Installation & Setup
+### Admin (`/admin`)
+- **Orders** — live list, status flow (Placed → Packed → Out for delivery → Delivered → Cancelled),
+  today's order count and revenue
+- **Products** — create/edit/delete, per-variant price, MRP and stock, image URL, availability and
+  bestseller flags, one-click starter-catalog import
+- **Settings** — delivery fee, minimum order, free-delivery threshold, serviceable pincodes,
+  UPI ID, and a store open/closed switch
 
-### Prerequisites
-- Node.js 18+ 
-- npm or yarn
+### Catalog
+115 products seeded from the shop's own shelves and handwritten rate board, including the rice
+prices (Ponni, Amirdha Gold, RAG, AA PPT, AA White, SV, MR Idli Rice). 113 have downloaded product
+photos; the rest fall back to a category emoji.
 
-### Steps
+---
 
-```bash
-# 1. Navigate to project directory
-cd access-shop-grid-main
+## Tech stack
 
-# 2. Install dependencies
-npm install
+| Layer | Choice |
+|---|---|
+| UI | React 18, TypeScript, Vite 5, Tailwind CSS, shadcn/ui |
+| Routing | React Router 6 |
+| API | Cloudflare Pages Functions |
+| Database | Cloudflare D1 (SQLite) |
+| Auth | HMAC-signed session in an HttpOnly cookie |
 
-# 3. Start development server
-npm run dev
+---
 
-# 4. Open in browser
-# Visit http://localhost:8080
-```
-
-## 🌐 Usage
-
-### For Users
-1. Visit the main page to browse products
-2. Use the search functionality to find specific products
-3. Click on product cards to view details and shopping links
-4. No registration required for browsing
-
-### For Admins
-1. Click the "Admin" button in the header
-2. Login with credentials:
-   - **Username**: `admin`
-   - **Password**: `admin123`
-3. Add, edit, or delete products
-4. Upload product images and manage store links
-
-## 📁 Project Structure
+## Project structure
 
 ```
+functions/              Cloudflare Pages Functions (the API)
+  _lib/                 auth, HTTP helpers, row mappers
+  api/                  route handlers
+migrations/             D1 schema migrations
+public/
+  products/             downloaded product photos
+  shop/                 photos of the actual shop
+scripts/
+  fetch-product-images.mjs   downloads product photos
+  smoke-api.ps1              end-to-end API test
 src/
-├── components/          # Reusable UI components
-│   ├── ProductCard.tsx  # Product display component
-│   └── ui/              # shadcn/ui components
-├── pages/              # Main application pages
-│   ├── Products.tsx    # Public product listing
-│   └── Admin.tsx       # Admin dashboard
-├── lib/                # Utilities and services
-│   └── storage.ts      # Local storage service
-└── App.tsx             # Main application component
+  components/           storefront + admin components
+  context/              catalog and cart providers
+  lib/                  types, config, catalog seed, data layer, API client
+  pages/                routed pages
 ```
 
-## 🔧 Configuration
+---
 
-### Default Admin Credentials
-- Username: `admin`
-- Password: `admin123`
+## Local development
 
-### Sample Data
-The application comes with sample products that are automatically loaded on first run.
+**Requirements:** Node 22 (Wrangler needs it). Node 18 is the minimum for Vite.
 
-## 🚦 Available Scripts
+```powershell
+nvm use 22.11.0
+npm install
+```
 
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
-- `npm run lint` - Run ESLint
+### UI only — fast iteration
 
-## 📊 Data Storage
+```powershell
+npm run dev          # http://localhost:8080
+```
 
-All data is stored in the browser's localStorage:
-- Products data: `accessshop_products`
-- Admin session: `accessshop_admin_session`
+No backend. The data layer falls back to `localStorage` seeded from
+[src/lib/catalog.ts](src/lib/catalog.ts), so the UI is fully clickable. Orders stay in the browser.
 
-## 🛡️ Security Notes
+### Full stack — API + D1
 
-- Admin authentication is session-based (24-hour expiry)
-- No sensitive data is stored permanently
-- All data remains local to the user's browser
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+```powershell
+npm run db:migrate:local    # once, creates the local SQLite database
+npm run dev:cf              # http://localhost:8788
+```
 
-## What technologies are used for this project?
+Local secrets live in `.dev.vars` (gitignored). Admin login is whatever password hash you put there.
 
-This project is built with:
+### Smoke test
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/smoke-api.ps1
+```
 
-## How can I deploy this project?
+Exercises login, bad-password rejection, catalog import, order placement, minimum-order and
+pincode validation, staff-only order reads, status updates and logout.
 
-Simply open [Lovable](https://lovable.dev/projects/1835d8c3-bba3-4189-8f55-30a291fdce0b) and click on Share -> Publish.
+---
 
-## Can I connect a custom domain to my Lovable project?
+## API
 
-Yes, you can!
+Base path `/api`. Responses are JSON. Admin routes require the session cookie.
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/products` | public | List all products |
+| `POST` | `/api/products` | admin | Create or upsert (accepts a single product or an array) |
+| `PATCH` | `/api/products/:id` | admin | Update a product |
+| `DELETE` | `/api/products/:id` | admin | Delete a product |
+| `GET` | `/api/orders` | **admin** | List all orders |
+| `POST` | `/api/orders` | public | Place an order |
+| `PATCH` | `/api/orders/:id` | admin | Update order status |
+| `GET` | `/api/settings` | public | Read store settings |
+| `PATCH` | `/api/settings` | admin | Update store settings |
+| `POST` | `/api/auth/session` | public | Log in, sets the session cookie |
+| `GET` | `/api/auth/session` | public | Check whether the caller is signed in |
+| `DELETE` | `/api/auth/session` | public | Log out, clears the cookie |
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+### Placing an order
+
+The browser sends **only ids and quantities**. The server looks every line up in D1 and recomputes
+prices, delivery fee and total, so a tampered request cannot change what is charged.
+
+```jsonc
+POST /api/orders
+{
+  "items": [{ "productId": "ponni-boiled-rice", "variantId": "ponni-boiled-rice-v3", "qty": 1 }],
+  "customer": {
+    "name": "...", "phone": "9876543210",
+    "address": "...", "landmark": "...", "pincode": "636453"
+  },
+  "slot": "Today 4 PM – 8 PM",
+  "paymentMethod": "COD",
+  "note": "optional"
+}
+```
+
+Server-side rejections: store closed, unserviceable pincode, invalid phone, unknown or unavailable
+product, insufficient stock, quantity outside 1–99, and item total below the minimum order value.
+
+---
+
+## Database
+
+Three tables, defined in [migrations/0001_init.sql](migrations/0001_init.sql):
+
+- **`products`** — catalog. `variants` and `tags` are JSON columns.
+- **`orders`** — `items` and `customer` are JSON snapshots taken at order time, so later price
+  edits never rewrite order history.
+- **`store_settings`** — single row holding fees, thresholds and serviceable pincodes.
+
+---
+
+## Deployment
+
+```powershell
+nvm use 22.11.0
+npx wrangler login
+npx wrangler d1 create tmsons          # copy the id into wrangler.toml
+npm run db:migrate                     # apply schema to remote D1
+npx wrangler pages project create tmsons-store
+npm run deploy
+```
+
+Then in **Pages → Settings → Environment variables**, add three secrets:
+
+| Variable | Value |
+|---|---|
+| `ADMIN_USERNAME` | e.g. `admin` |
+| `ADMIN_PASSWORD_HASH` | SHA-256 hex of the admin password |
+| `SESSION_SECRET` | 32 random bytes, hex encoded |
+
+Generate the last two:
+
+```powershell
+node -e "const c=require('crypto');console.log(c.createHash('sha256').update('YOUR_PASSWORD').digest('hex'));console.log(c.randomBytes(32).toString('hex'))"
+```
+
+Bind the D1 database under **Pages → Settings → Functions → D1 bindings**: variable `DB` → database
+`tmsons`.
+
+Finally open `/admin` → **Settings** → **Import starter catalog** to load the 115 products.
+
+---
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite dev server, localStorage backend |
+| `npm run dev:cf` | Build then serve with Wrangler (API + local D1) |
+| `npm run build` | Production build into `dist/` |
+| `npm run lint` | ESLint |
+| `npm run images` | Download product photos into `public/products/` |
+| `npm run db:migrate:local` | Apply migrations to the local D1 database |
+| `npm run db:migrate` | Apply migrations to the remote D1 database |
+| `npm run deploy` | Build and deploy to Cloudflare Pages |
+
+---
+
+## Security notes
+
+- **Server-side pricing.** Order totals are always recalculated from the database.
+- **Order privacy.** Orders hold names, phone numbers and addresses, so `GET /api/orders` is
+  staff-only. Customers read their own orders from a copy in their browser rather than from an
+  endpoint that could leak other people's data.
+- **Credentials.** The admin password never reaches the database or the browser bundle — only its
+  SHA-256 hash exists, as a Cloudflare secret. Comparison is constant-time.
+- **Sessions.** HMAC-signed, 12-hour expiry, `HttpOnly` + `SameSite=Strict`. `Secure` is set on
+  HTTPS and omitted on local HTTP so development works.
+- **SQL.** All values are passed through `bind()`. The single place column names are interpolated
+  uses a fixed allow-list.
+
+### Not yet addressed
+
+- **No rate limiting on login.** Add a Cloudflare WAF rate-limit rule on `/api/auth/session`
+  before the site gets public traffic; the free plan includes one rule.
+- **Stock is not decremented** when an order is placed; it is only validated.
+- **No payment gateway.** COD and UPI are recorded as intent, collected on delivery.
+
+---
+
+## Known limitations
+
+- Product photos come from Open Food Facts and Wikimedia Commons under their own licences.
+  Replace them with the shop's own photos before commercial use.
+- `kumkum-sandal` and `hair-band` have no photo and render a category emoji.
+- Tamil variety names on the rice rate board were transcribed from a photo and should be confirmed
+  with the shop owner.
+- The corporate network intercepts TLS. If `npm run images` fails with `fetch failed`, point Node
+  at the Windows root certificates: `setx NODE_EXTRA_CA_CERTS "$env:USERPROFILE\corp-ca.pem"`.

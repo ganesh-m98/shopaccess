@@ -1,0 +1,364 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Plus, Pencil, Trash2, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { ProductImage } from '@/components/ProductImage';
+import { useCatalog } from '@/context/CatalogContext';
+import { createProduct, deleteProduct, updateProduct } from '@/lib/db';
+import { formatINR } from '@/lib/config';
+import type { Product, Variant } from '@/lib/types';
+
+const emptyVariant = (): Variant => ({
+  id: `v-${Math.random().toString(36).slice(2, 8)}`,
+  label: '',
+  mrp: 0,
+  price: 0,
+  stock: 50,
+});
+
+const blankForm = (categoryId: string) => ({
+  name: '',
+  tamilName: '',
+  brand: '',
+  description: '',
+  imageUrl: '',
+  categoryId,
+  tags: '',
+  isAvailable: true,
+  isBestseller: false,
+  variants: [emptyVariant()],
+});
+
+export const AdminProducts = () => {
+  const { products, categories, refresh } = useCatalog();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const [form, setForm] = useState(blankForm(categories[0]?.id ?? ''));
+
+  const visible = products.filter((p) =>
+    `${p.name} ${p.tamilName ?? ''} ${p.brand ?? ''}`.toLowerCase().includes(filter.toLowerCase()),
+  );
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(blankForm(categories[0]?.id ?? ''));
+    setDialogOpen(true);
+  };
+
+  const openEdit = (product: Product) => {
+    setEditingId(product.id);
+    setForm({
+      name: product.name,
+      tamilName: product.tamilName ?? '',
+      brand: product.brand ?? '',
+      description: product.description ?? '',
+      imageUrl: product.imageUrl ?? '',
+      categoryId: product.categoryId,
+      tags: product.tags.join(', '),
+      isAvailable: product.isAvailable,
+      isBestseller: product.isBestseller ?? false,
+      variants: product.variants.length ? product.variants : [emptyVariant()],
+    });
+    setDialogOpen(true);
+  };
+
+  const setVariant = (index: number, patch: Partial<Variant>) =>
+    setForm((prev) => ({
+      ...prev,
+      variants: prev.variants.map((v, i) => (i === index ? { ...v, ...patch } : v)),
+    }));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const variants = form.variants
+      .filter((v) => v.label.trim() && v.price > 0)
+      .map((v) => ({ ...v, mrp: v.mrp || v.price }));
+
+    if (!form.name.trim() || variants.length === 0) {
+      toast.error('Name and at least one pack size with a price are required');
+      return;
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      tamilName: form.tamilName.trim() || undefined,
+      brand: form.brand.trim() || undefined,
+      description: form.description.trim() || undefined,
+      imageUrl: form.imageUrl.trim() || undefined,
+      categoryId: form.categoryId,
+      tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
+      isAvailable: form.isAvailable,
+      isBestseller: form.isBestseller,
+      variants,
+    };
+
+    if (editingId) {
+      await updateProduct(editingId, payload);
+      toast.success('Product updated');
+    } else {
+      await createProduct(payload);
+      toast.success('Product added');
+    }
+
+    setDialogOpen(false);
+    await refresh();
+  };
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    await deleteProduct(deleteId);
+    setDeleteId(null);
+    toast.success('Product deleted');
+    await refresh();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filter products…"
+          className="max-w-xs"
+        />
+        <span className="text-xs text-muted-foreground">{visible.length} products</span>
+        <Button onClick={openCreate} className="ml-auto">
+          <Plus className="mr-2 h-4 w-4" />
+          Add product
+        </Button>
+      </div>
+
+      <div className="divide-y rounded-xl border">
+        {visible.map((product) => (
+          <div key={product.id} className="flex items-center gap-3 p-3">
+            <ProductImage
+              src={product.imageUrl}
+              alt={product.name}
+              categoryId={product.categoryId}
+              className="h-12 w-12 shrink-0 rounded-md border"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">
+                {product.name}
+                {!product.isAvailable && (
+                  <span className="ml-2 text-xs text-destructive">(hidden)</span>
+                )}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {product.variants.map((v) => `${v.label} ${formatINR(v.price)}`).join(' · ')}
+              </p>
+            </div>
+            <Button size="icon" variant="ghost" onClick={() => openEdit(product)}>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button size="icon" variant="ghost" onClick={() => setDeleteId(product.id)}>
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingId ? 'Edit product' : 'Add product'}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="p-name">Name *</Label>
+                <Input
+                  id="p-name"
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="p-tamil">Tamil name</Label>
+                <Input
+                  id="p-tamil"
+                  value={form.tamilName}
+                  onChange={(e) => setForm({ ...form, tamilName: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="p-brand">Brand</Label>
+                <Input
+                  id="p-brand"
+                  value={form.brand}
+                  onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="p-category">Category</Label>
+                <select
+                  id="p-category"
+                  value={form.categoryId}
+                  onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="p-image">Image URL</Label>
+              <Input
+                id="p-image"
+                placeholder="/products/rice.jpg or https://…"
+                value={form.imageUrl}
+                onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="p-desc">Description</Label>
+              <Textarea
+                id="p-desc"
+                rows={2}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="p-tags">Search keywords (comma separated)</Label>
+              <Input
+                id="p-tags"
+                placeholder="arisi, ponni, rice"
+                value={form.tags}
+                onChange={(e) => setForm({ ...form, tags: e.target.value })}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Pack sizes & prices *</Label>
+              {form.variants.map((variant, index) => (
+                <div key={variant.id} className="flex items-center gap-2">
+                  <Input
+                    placeholder="1 kg"
+                    value={variant.label}
+                    onChange={(e) => setVariant(index, { label: e.target.value })}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="Price"
+                    value={variant.price || ''}
+                    onChange={(e) => setVariant(index, { price: Number(e.target.value) })}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="MRP"
+                    value={variant.mrp || ''}
+                    onChange={(e) => setVariant(index, { mrp: Number(e.target.value) })}
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="Stock"
+                    value={variant.stock}
+                    onChange={(e) => setVariant(index, { stock: Number(e.target.value) })}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        variants: prev.variants.filter((_, i) => i !== index),
+                      }))
+                    }
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setForm((prev) => ({ ...prev, variants: [...prev.variants, emptyVariant()] }))
+                }
+              >
+                <Plus className="mr-2 h-3 w-3" />
+                Add pack size
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap gap-6">
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  checked={form.isAvailable}
+                  onCheckedChange={(v) => setForm({ ...form, isAvailable: v })}
+                />
+                Available
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  checked={form.isBestseller}
+                  onCheckedChange={(v) => setForm({ ...form, isBestseller: v })}
+                />
+                Bestseller
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">{editingId ? 'Save changes' : 'Add product'}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It will be removed from the storefront. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+};

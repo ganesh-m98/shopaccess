@@ -22,6 +22,10 @@ const buildMessage = (order: Order): string => {
     `Address: ${order.customer.address}`,
     order.customer.landmark ? `Landmark: ${order.customer.landmark}` : '',
     `Pincode: ${order.customer.pincode}`,
+    order.customer.lat !== undefined && order.customer.lng !== undefined
+      ? `Map: https://www.google.com/maps?q=${order.customer.lat},${order.customer.lng}`
+      : '',
+    order.distanceKm !== undefined ? `Distance: ${order.distanceKm.toFixed(1)} km` : '',
     `Slot: ${order.slot}`,
     order.note ? `Note: ${order.note}` : '',
   ]

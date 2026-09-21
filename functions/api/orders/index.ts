@@ -1,6 +1,7 @@
 import { isAdmin, type Env } from '../../_lib/auth';
 import { badRequest, json, readJson, unauthorized } from '../../_lib/http';
 import { loadSettings, rowToOrder, rowToProduct } from '../../_lib/mappers';
+import { quoteDelivery } from '../../_lib/geo';
 
 interface IncomingItem {
   productId: string;
@@ -16,11 +17,17 @@ interface IncomingOrder {
     address: string;
     landmark?: string;
     pincode: string;
+    lat?: number;
+    lng?: number;
+    accuracyM?: number;
   };
   slot: string;
   paymentMethod: 'COD' | 'UPI';
   note?: string;
 }
+
+const isCoordinate = (value: unknown, limit: number) =>
+  typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit;
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   // Orders hold names, phone numbers and addresses, so only staff may read them.
@@ -46,7 +53,25 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const settings = await loadSettings(env);
   if (!settings.isOpen) return badRequest('The store is currently closed');
-  if (!settings.servicePincodes.includes(body.customer.pincode)) {
+
+  // A shared location decides the fee by distance; otherwise fall back to the
+  // pincode check and the flat fee.
+  const hasLocation =
+    isCoordinate(body.customer.lat, 90) && isCoordinate(body.customer.lng, 180);
+
+  let distanceKm: number | null = null;
+  let distanceFee: number | null = null;
+
+  if (hasLocation) {
+    const quote = quoteDelivery(settings, body.customer.lat!, body.customer.lng!);
+    if (!quote.deliverable) {
+      return badRequest(
+        `Sorry, that location is ${quote.distanceKm.toFixed(1)} km away. We deliver within ${settings.maxDistanceKm} km of the shop.`,
+      );
+    }
+    distanceKm = quote.distanceKm;
+    distanceFee = quote.fee;
+  } else if (!settings.servicePincodes.includes(body.customer.pincode)) {
     return badRequest(`We deliver only to ${settings.servicePincodes.join(', ')}`);
   }
 
@@ -92,10 +117,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return badRequest(`Minimum order is ₹${settings.minOrderValue}`);
   }
 
-  const deliveryFee =
-    settings.freeDeliveryAbove > 0 && itemTotal >= settings.freeDeliveryAbove
-      ? 0
-      : settings.deliveryFee;
+  const freeDelivery =
+    settings.freeDeliveryAbove > 0 && itemTotal >= settings.freeDeliveryAbove;
+  const deliveryFee = freeDelivery ? 0 : (distanceFee ?? settings.deliveryFee);
 
   const order = {
     id: `TM${Date.now().toString().slice(-8)}`,
@@ -106,19 +130,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       address: body.customer.address.trim().slice(0, 500),
       landmark: body.customer.landmark?.trim().slice(0, 200),
       pincode: body.customer.pincode,
+      ...(hasLocation && {
+        lat: body.customer.lat,
+        lng: body.customer.lng,
+        accuracyM: Number.isFinite(body.customer.accuracyM)
+          ? Math.round(body.customer.accuracyM!)
+          : undefined,
+      }),
     },
     slot: String(body.slot ?? '').slice(0, 100),
     paymentMethod: body.paymentMethod,
     itemTotal,
     deliveryFee,
     grandTotal: itemTotal + deliveryFee,
+    distanceKm: distanceKm === null ? null : Number(distanceKm.toFixed(2)),
     note: body.note?.trim().slice(0, 500),
   };
 
   await env.DB.prepare(
     `insert into orders
-       (id, items, customer, slot, payment_method, item_total, delivery_fee, grand_total, note)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, items, customer, slot, payment_method, item_total, delivery_fee, grand_total, distance_km, note)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       order.id,
@@ -129,10 +161,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       order.itemTotal,
       order.deliveryFee,
       order.grandTotal,
+      order.distanceKm,
       order.note ?? null,
     )
     .run();
 
   const now = new Date().toISOString();
-  return json({ ...order, status: 'placed', createdAt: now, updatedAt: now }, 201);
+  return json(
+    { ...order, distanceKm: order.distanceKm ?? undefined, status: 'placed', createdAt: now, updatedAt: now },
+    201,
+  );
 };

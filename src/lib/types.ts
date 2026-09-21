@@ -59,6 +59,10 @@ export interface CustomerDetails {
   address: string;
   landmark?: string;
   pincode: string;
+  /** Captured from the browser when the shopper shares their location. */
+  lat?: number;
+  lng?: number;
+  accuracyM?: number;
 }
 
 export type PaymentMethod = 'COD' | 'UPI';
@@ -93,6 +97,7 @@ export interface Order {
   itemTotal: number;
   deliveryFee: number;
   grandTotal: number;
+  distanceKm?: number;
   status: OrderStatus;
   note?: string;
   createdAt: string;
@@ -101,9 +106,16 @@ export interface Order {
 
 export interface StoreSettings {
   isOpen: boolean;
+  /** Charged when the shopper does not share a location. */
   deliveryFee: number;
   minOrderValue: number;
   freeDeliveryAbove: number;
   servicePincodes: string[];
   upiId: string;
+  shopLat: number;
+  shopLng: number;
+  ratePerKm: number;
+  minDeliveryFee: number;
+  maxDistanceKm: number;
+  roadFactor: number;
 }

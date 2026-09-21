@@ -25,6 +25,13 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   freeDeliveryAbove: 1000,
   servicePincodes: ['636453'],
   upiId: '',
+  // 11°46'54.2"N 77°56'02.0"E
+  shopLat: 11.781722,
+  shopLng: 77.933889,
+  ratePerKm: 6,
+  minDeliveryFee: 6,
+  maxDistanceKm: 5,
+  roadFactor: 1,
 };
 
 export const formatINR = (value: number): string =>

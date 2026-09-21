@@ -18,6 +18,12 @@ export const AdminSettings = () => {
     freeDeliveryAbove: String(settings.freeDeliveryAbove),
     servicePincodes: settings.servicePincodes.join(', '),
     upiId: settings.upiId,
+    shopLat: String(settings.shopLat),
+    shopLng: String(settings.shopLng),
+    ratePerKm: String(settings.ratePerKm),
+    minDeliveryFee: String(settings.minDeliveryFee),
+    maxDistanceKm: String(settings.maxDistanceKm),
+    roadFactor: String(settings.roadFactor),
   });
   const [creds, setCreds] = useState({
     currentPassword: '',
@@ -35,6 +41,12 @@ export const AdminSettings = () => {
       freeDeliveryAbove: Number(form.freeDeliveryAbove),
       servicePincodes: form.servicePincodes.split(',').map((p) => p.trim()).filter(Boolean),
       upiId: form.upiId.trim(),
+      shopLat: Number(form.shopLat),
+      shopLng: Number(form.shopLng),
+      ratePerKm: Number(form.ratePerKm),
+      minDeliveryFee: Number(form.minDeliveryFee),
+      maxDistanceKm: Number(form.maxDistanceKm),
+      roadFactor: Number(form.roadFactor),
     });
     toast.success('Store settings saved');
     await refresh();
@@ -160,6 +172,79 @@ export const AdminSettings = () => {
             value={form.servicePincodes}
             onChange={(e) => setForm({ ...form, servicePincodes: e.target.value })}
           />
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Used only when the customer does not share their location.
+          </p>
+        </div>
+
+        <div className="space-y-3 rounded-lg border p-3">
+          <h3 className="text-sm font-semibold">Distance-based delivery</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="lat">Shop latitude</Label>
+              <Input
+                id="lat"
+                value={form.shopLat}
+                onChange={(e) => setForm({ ...form, shopLat: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="lng">Shop longitude</Label>
+              <Input
+                id="lng"
+                value={form.shopLng}
+                onChange={(e) => setForm({ ...form, shopLng: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="rate">Rate per km (₹)</Label>
+              <Input
+                id="rate"
+                type="number"
+                min={0}
+                value={form.ratePerKm}
+                onChange={(e) => setForm({ ...form, ratePerKm: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="minfee">Minimum delivery fee (₹)</Label>
+              <Input
+                id="minfee"
+                type="number"
+                min={0}
+                value={form.minDeliveryFee}
+                onChange={(e) => setForm({ ...form, minDeliveryFee: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="maxkm">Maximum distance (km)</Label>
+              <Input
+                id="maxkm"
+                type="number"
+                min={0.1}
+                step={0.1}
+                value={form.maxDistanceKm}
+                onChange={(e) => setForm({ ...form, maxDistanceKm: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="roadf">Road factor</Label>
+              <Input
+                id="roadf"
+                type="number"
+                min={1}
+                max={3}
+                step={0.05}
+                value={form.roadFactor}
+                onChange={(e) => setForm({ ...form, roadFactor: e.target.value })}
+              />
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Distance is measured in a straight line from the shop. Raise the road factor above 1
+            if real routes run noticeably longer — 1.3 adds 30%. Orders beyond the maximum
+            distance are refused.
+          </p>
         </div>
 
         <Button type="submit">Save settings</Button>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Phone } from 'lucide-react';
+import { Phone, MapPin } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { listOrders, updateOrderStatus } from '@/lib/db';
 import { formatINR } from '@/lib/config';
@@ -93,6 +93,18 @@ export const AdminOrders = () => {
                   <Phone className="h-3 w-3" />
                   {order.customer.phone}
                 </a>
+                {order.customer.lat !== undefined && order.customer.lng !== undefined && (
+                  <a
+                    href={`https://www.google.com/maps?q=${order.customer.lat},${order.customer.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-3 inline-flex items-center gap-1 text-primary hover:underline"
+                  >
+                    <MapPin className="h-3 w-3" />
+                    Open map
+                    {order.distanceKm !== undefined && ` (${order.distanceKm.toFixed(1)} km)`}
+                  </a>
+                )}
               </div>
 
               <ul className="mt-2 space-y-0.5 text-xs">

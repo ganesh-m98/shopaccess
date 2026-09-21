@@ -34,6 +34,7 @@ export const rowToOrder = (row: any) => ({
   itemTotal: row.item_total,
   deliveryFee: row.delivery_fee,
   grandTotal: row.grand_total,
+  distanceKm: row.distance_km ?? undefined,
   status: row.status,
   note: row.note ?? undefined,
   createdAt: row.created_at,
@@ -47,6 +48,12 @@ export const rowToSettings = (row: any) => ({
   freeDeliveryAbove: row.free_delivery_above,
   servicePincodes: JSON.parse(row.service_pincodes ?? '[]') as string[],
   upiId: row.upi_id ?? '',
+  shopLat: row.shop_lat,
+  shopLng: row.shop_lng,
+  ratePerKm: row.rate_per_km,
+  minDeliveryFee: row.min_delivery_fee,
+  maxDistanceKm: row.max_distance_km,
+  roadFactor: row.road_factor,
 });
 
 /* eslint-enable @typescript-eslint/no-explicit-any */

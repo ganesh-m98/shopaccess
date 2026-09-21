@@ -112,6 +112,12 @@ export const CartSheet = () => {
                     )}
                   </span>
                 </div>
+                {totals.deliveryFee > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Share your location at checkout for the exact fee
+                    ({formatINR(settings.ratePerKm)}/km).
+                  </p>
+                )}
                 {totals.savings > 0 && (
                   <div className="flex justify-between text-primary">
                     <span>You save</span>

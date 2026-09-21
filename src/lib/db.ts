@@ -1,6 +1,7 @@
 import { SEED_PRODUCTS } from './catalog';
 import { DEFAULT_SETTINGS } from './config';
 import { api, isApiEnabled } from './api';
+import { quoteDelivery } from './geo';
 import type {
   CustomerDetails,
   Order,
@@ -187,10 +188,15 @@ export const createOrder = async (input: NewOrderInput): Promise<Order> => {
   });
 
   const itemTotal = items.reduce((sum, i) => sum + i.lineTotal, 0);
+  const quote =
+    input.customer.lat !== undefined && input.customer.lng !== undefined
+      ? quoteDelivery(settings, input.customer.lat, input.customer.lng)
+      : null;
+
   const deliveryFee =
     settings.freeDeliveryAbove > 0 && itemTotal >= settings.freeDeliveryAbove
       ? 0
-      : settings.deliveryFee;
+      : (quote?.fee ?? settings.deliveryFee);
   const now = new Date().toISOString();
 
   const order: Order = {
@@ -200,6 +206,7 @@ export const createOrder = async (input: NewOrderInput): Promise<Order> => {
     itemTotal,
     deliveryFee,
     grandTotal: itemTotal + deliveryFee,
+    distanceKm: quote ? Number(quote.distanceKm.toFixed(2)) : undefined,
     status: 'placed',
     createdAt: now,
     updatedAt: now,

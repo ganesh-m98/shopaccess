@@ -2,13 +2,13 @@
 // Sources: Open Food Facts (real FMCG pack shots), then Wikimedia Commons.
 // Run with: npm run images   (add --force to re-download existing files)
 
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, access } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'public', 'products');
-const CATALOG = join(ROOT, 'src', 'lib', 'catalog.ts');
+const CATALOG_DIR = join(ROOT, 'src', 'lib', 'catalog');
 
 const FORCE = process.argv.includes('--force');
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -41,8 +41,16 @@ const ALIASES = {
   'aa-white-ponni-rice': ['white rice', 'rice grains'],
 };
 
+const readCatalogSource = async () => {
+  const files = await readdir(CATALOG_DIR);
+  const parts = await Promise.all(
+    files.filter((f) => f.endsWith('.ts')).map((f) => readFile(join(CATALOG_DIR, f), 'utf8')),
+  );
+  return parts.join('\n');
+};
+
 const parseCatalog = async () => {
-  const source = await readFile(CATALOG, 'utf8');
+  const source = await readCatalogSource();
   const entries = [];
 
   for (const line of source.split('\n')) {

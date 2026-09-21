@@ -28,6 +28,7 @@ import { createProduct, deleteProduct, updateProduct } from '@/lib/db';
 import { isApiEnabled } from '@/lib/api';
 import { compressImage } from '@/lib/image';
 import { formatINR } from '@/lib/config';
+import { cn } from '@/lib/utils';
 import type { Product, Variant } from '@/lib/types';
 
 const emptyVariant = (): Variant => ({
@@ -57,12 +58,24 @@ export const AdminProducts = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'out'>('all');
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState(blankForm(categories[0]?.id ?? ''));
 
-  const visible = products.filter((p) =>
-    `${p.name} ${p.tamilName ?? ''} ${p.brand ?? ''}`.toLowerCase().includes(filter.toLowerCase()),
-  );
+  const visible = products.filter((p) => {
+    if (categoryFilter && p.categoryId !== categoryFilter) return false;
+    if (stockFilter === 'in' && !p.isAvailable) return false;
+    if (stockFilter === 'out' && p.isAvailable) return false;
+    return `${p.name} ${p.tamilName ?? ''} ${p.brand ?? ''}`
+      .toLowerCase()
+      .includes(filter.toLowerCase());
+  });
+
+  const toggleStock = async (product: Product) => {
+    await updateProduct(product.id, { isAvailable: !product.isAvailable });
+    await refresh();
+  };
 
   const openCreate = () => {
     setEditingId(null);
@@ -173,10 +186,33 @@ export const AdminProducts = () => {
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter products…"
+          placeholder="Search products…"
           className="max-w-xs"
         />
-        <span className="text-xs text-muted-foreground">{visible.length} products</span>
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="h-10 rounded-md border bg-background px-2 text-sm"
+        >
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={stockFilter}
+          onChange={(e) => setStockFilter(e.target.value as 'all' | 'in' | 'out')}
+          className="h-10 rounded-md border bg-background px-2 text-sm"
+        >
+          <option value="all">All stock</option>
+          <option value="in">In stock</option>
+          <option value="out">Out of stock</option>
+        </select>
+        <span className="text-xs text-muted-foreground">
+          {visible.length} of {products.length}
+        </span>
         <Button onClick={openCreate} className="ml-auto">
           <Plus className="mr-2 h-4 w-4" />
           Add product
@@ -193,16 +229,23 @@ export const AdminProducts = () => {
               className="h-12 w-12 shrink-0 rounded-md border"
             />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {product.name}
-                {!product.isAvailable && (
-                  <span className="ml-2 text-xs text-destructive">(hidden)</span>
-                )}
-              </p>
+              <p className="truncate text-sm font-medium">{product.name}</p>
               <p className="truncate text-xs text-muted-foreground">
                 {product.variants.map((v) => `${v.label} ${formatINR(v.price)}`).join(' · ')}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => void toggleStock(product)}
+              className={cn(
+                'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                product.isAvailable
+                  ? 'bg-primary/10 text-primary hover:bg-primary/20'
+                  : 'bg-destructive/10 text-destructive hover:bg-destructive/20',
+              )}
+            >
+              {product.isAvailable ? 'In stock' : 'Out of stock'}
+            </button>
             <Button size="icon" variant="ghost" onClick={() => openEdit(product)}>
               <Pencil className="h-4 w-4" />
             </Button>

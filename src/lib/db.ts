@@ -29,7 +29,7 @@ const KEYS = {
 } as const;
 
 /** Bump to push a new seed catalog to browsers that already have the old one. */
-const SEED_VERSION = '2026-09-20-1';
+const SEED_VERSION = '2026-09-21-supermarket';
 
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 

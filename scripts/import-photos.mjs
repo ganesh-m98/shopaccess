@@ -19,17 +19,20 @@ import sharp from 'sharp';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const INBOX = join(ROOT, 'photos-inbox');
 const OUT_DIR = join(ROOT, 'public', 'products');
-const CATALOG = join(ROOT, 'src', 'lib', 'catalog.ts');
+const CATALOG_DIR = join(ROOT, 'src', 'lib', 'catalog');
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const SIZE = 600;
 const ACCEPTED = new Set(['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']);
 
 const knownProductIds = async () => {
-  const source = await readFile(CATALOG, 'utf8');
+  const files = await readdir(CATALOG_DIR);
+  const parts = await Promise.all(
+    files.filter((f) => f.endsWith('.ts')).map((f) => readFile(join(CATALOG_DIR, f), 'utf8')),
+  );
   const ids = new Set();
 
-  for (const line of source.split('\n')) {
+  for (const line of parts.join('\n').split('\n')) {
     const id = line.match(/\bid:\s*['"]([^'"]+)['"]/)?.[1];
     if (id && line.includes('categoryId')) ids.add(id);
   }

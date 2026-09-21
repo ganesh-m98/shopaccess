@@ -126,11 +126,20 @@ export const deleteProduct = async (id: string): Promise<boolean> => {
   return true;
 };
 
-/** One-off import of the bundled starter catalog into an empty D1 products table. */
-export const importStarterCatalog = async (): Promise<number> => {
+/** One-off import of the bundled starter catalog into D1. */
+export const importStarterCatalog = async (
+  onProgress?: (done: number, total: number) => void,
+): Promise<number> => {
   if (!isApiEnabled) throw new Error('The API backend is not enabled');
 
-  await api.post('/products', SEED_PRODUCTS);
+  // Sent in chunks: 470+ products in a single request would risk both the
+  // request size limit and the D1 batch limit.
+  const CHUNK = 50;
+  for (let index = 0; index < SEED_PRODUCTS.length; index += CHUNK) {
+    await api.post('/products', SEED_PRODUCTS.slice(index, index + CHUNK));
+    onProgress?.(Math.min(index + CHUNK, SEED_PRODUCTS.length), SEED_PRODUCTS.length);
+  }
+
   return SEED_PRODUCTS.length;
 };
 

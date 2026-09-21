@@ -44,7 +44,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
        name = excluded.name, tamil_name = excluded.tamil_name, brand = excluded.brand,
        description = excluded.description, image_url = excluded.image_url,
        category_id = excluded.category_id, variants = excluded.variants, tags = excluded.tags,
-       is_available = excluded.is_available, is_bestseller = excluded.is_bestseller`,
+       is_bestseller = excluded.is_bestseller`,
   );
 
   await env.DB.batch(

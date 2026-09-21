@@ -11,6 +11,7 @@ import { isApiEnabled } from '@/lib/api';
 export const AdminSettings = () => {
   const { settings, refresh } = useCatalog();
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState('');
   const [form, setForm] = useState({
     isOpen: settings.isOpen,
     deliveryFee: String(settings.deliveryFee),
@@ -79,13 +80,16 @@ export const AdminSettings = () => {
   const importCatalog = async () => {
     setImporting(true);
     try {
-      const count = await importStarterCatalog();
+      const count = await importStarterCatalog((done, total) =>
+        setImportProgress(`${done}/${total}`),
+      );
       toast.success(`Imported ${count} products`);
       await refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Import failed');
     } finally {
       setImporting(false);
+      setImportProgress('');
     }
   };
 
@@ -107,7 +111,7 @@ export const AdminSettings = () => {
         </p>
         {isApiEnabled && (
           <Button variant="outline" size="sm" onClick={importCatalog} disabled={importing}>
-            {importing ? 'Importing…' : 'Import starter catalog'}
+            {importing ? `Importing ${importProgress}…` : 'Import starter catalog'}
           </Button>
         )}
       </div>

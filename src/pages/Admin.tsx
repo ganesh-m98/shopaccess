@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminProducts } from "@/components/admin/AdminProducts";
 import { AdminOrders } from "@/components/admin/AdminOrders";
+import { AdminPhotos } from "@/components/admin/AdminPhotos";
 import { AdminSettings } from "@/components/admin/AdminSettings";
 import { isAdminAuthenticated, setAdminSession, validateAdmin } from "@/lib/db";
 import { isApiEnabled } from "@/lib/api";
@@ -118,6 +119,7 @@ const Admin = () => {
           <TabsList className="mb-4">
             <TabsTrigger value="orders">Orders</TabsTrigger>
             <TabsTrigger value="products">Products</TabsTrigger>
+            <TabsTrigger value="photos">Photos</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
           <TabsContent value="orders">
@@ -125,6 +127,9 @@ const Admin = () => {
           </TabsContent>
           <TabsContent value="products">
             <AdminProducts />
+          </TabsContent>
+          <TabsContent value="photos">
+            <AdminPhotos />
           </TabsContent>
           <TabsContent value="settings">
             <AdminSettings />

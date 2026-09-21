@@ -26,6 +26,7 @@ import { ProductImage } from '@/components/ProductImage';
 import { useCatalog } from '@/context/CatalogContext';
 import { createProduct, deleteProduct, updateProduct } from '@/lib/db';
 import { isApiEnabled } from '@/lib/api';
+import { compressImage } from '@/lib/image';
 import { formatINR } from '@/lib/config';
 import type { Product, Variant } from '@/lib/types';
 
@@ -93,17 +94,15 @@ export const AdminProducts = () => {
     }));
 
   const uploadImage = async (file: File) => {
-    if (file.size > 3 * 1024 * 1024) {
-      toast.error('Image must be under 3 MB');
-      return;
-    }
-
     setUploading(true);
     try {
+      // Resized on-device first, so a large camera photo never hits the upload cap.
+      const blob = await compressImage(file);
       const response = await fetch('/api/uploads', {
         method: 'POST',
-        body: file,
+        body: blob,
         credentials: 'same-origin',
+        headers: { 'x-photo-name': file.name.replace(/[^\w.\- ]/g, '') },
       });
       const body = (await response.json()) as { url?: string; error?: string };
       if (!response.ok || !body.url) throw new Error(body.error ?? 'Upload failed');
@@ -279,7 +278,7 @@ export const AdminProducts = () => {
                       {uploading ? 'Uploading\u2026' : 'Upload photo'}
                       <input
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/*"
                         className="hidden"
                         disabled={uploading}
                         onChange={(e) => {

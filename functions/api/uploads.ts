@@ -1,6 +1,5 @@
 import { isAdmin, type Env } from '../_lib/auth';
 import { badRequest, json, unauthorized } from '../_lib/http';
-
 const MAX_BYTES = 3 * 1024 * 1024;
 
 // Trust the file's magic bytes, not the Content-Type header the client sends.
@@ -20,6 +19,22 @@ const SIGNATURES: Array<{ type: string; ext: string; match: (b: Uint8Array) => b
   },
 ];
 
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  if (!(await isAdmin(request, env))) return unauthorized();
+
+  const listing = await env.IMAGES.list<{ name?: string; uploadedAt?: string }>({ limit: 1000 });
+  const photos = listing.keys
+    .map((entry) => ({
+      key: entry.name,
+      url: `/api/images/${entry.name}`,
+      name: entry.metadata?.name ?? entry.name,
+      uploadedAt: entry.metadata?.uploadedAt ?? '',
+    }))
+    .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+
+  return json(photos);
+};
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!(await isAdmin(request, env))) return unauthorized();
 
@@ -35,7 +50,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   // Key is generated server-side so a crafted filename can't escape the namespace.
   const key = `${crypto.randomUUID()}.${signature.ext}`;
-  await env.IMAGES.put(key, bytes, { metadata: { contentType: signature.type } });
+  const name = (request.headers.get('x-photo-name') ?? '').slice(0, 120);
 
-  return json({ url: `/api/images/${key}` }, 201);
+  await env.IMAGES.put(key, bytes, {
+    metadata: {
+      contentType: signature.type,
+      name: name || key,
+      uploadedAt: new Date().toISOString(),
+    },
+  });
+
+  return json({ key, url: `/api/images/${key}` }, 201);
 };
